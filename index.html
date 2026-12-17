@@ -40,9 +40,10 @@ footer{font-size:11px;color:#8391a5;text-align:center;padding:18px}
 </header>
 
 <div class="panel">
- <div class="sub">SANAL CÜZDAN BAKİYESİ</div>
+ <div class="sub">KULLANILABİLİR SANAL NAKİT</div>
  <div class="balance" id="balance">$100.00</div>
  <div class="stats">
+  <div class="stat"><small>Toplam portföy değeri</small><strong id="portfolio">$100.00</strong></div>
   <div class="stat"><small>Toplam kâr / zarar</small><strong id="pnl">$0.00</strong></div>
   <div class="stat"><small>Açık pozisyon</small><strong id="open">0 / 3</strong></div>
   <div class="stat"><small>İşlem sayısı</small><strong id="trades">0</strong></div>
@@ -94,7 +95,8 @@ function openChart(i){try{var u=new URL(coins[i]&&coins[i].url);if(u.protocol!==
 function render(){
  let value=state.positions.reduce((s,p)=>s+p.qty*p.price,0);
  let pnl=state.realized+state.positions.reduce((s,p)=>s+p.qty*p.price-p.cost,0);
- document.getElementById("balance").textContent=money(state.cash+value);
+ document.getElementById("balance").textContent=money(state.cash);
+ document.getElementById("portfolio").textContent=money(state.cash+value);
  document.getElementById("pnl").textContent=money(pnl);
  document.getElementById("pnl").className=pnl>=0?"green":"red";
  document.getElementById("open").textContent=state.positions.length+" / 3";
