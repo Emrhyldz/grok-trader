@@ -157,7 +157,7 @@ async function scan(){
     <p>Fiyat: $${c.price.toFixed(8)}</p>
     <p>Likidite: ${money(c.liquidity)} • 24s hacim: ${money(c.volume)}</p>
     <div class="actions">
-     <button class="buy" onclick="buy(${i})">2$ SANAL AL</button>
+     <button class="buy" onclick="buy(${i})">10$ SANAL AL</button>
      <button class="refresh" onclick="openChart(${i})">GRAFİK ↗</button>
     </div>
    </div>`).join("")||"Uygun token bulunamadı.";
@@ -172,14 +172,14 @@ function buy(i){
  const c=coins[i];
  if(!c)return;
  if(state.positions.length>=10)return alert("En fazla 10 açık pozisyon!");
- if(state.cash<2)return alert("Sanal bakiye yetersiz!");
+ if(state.cash<10)return alert("Sanal bakiye yetersiz!");
  if(state.history.filter(x=>x.day===new Date().toDateString()&&x.pnl<0)
    .reduce((s,x)=>s+x.pnl,0)<=-5)return alert("Günlük zarar sınırı doldu.");
  if(state.positions.some(p=>p.address===c.address))
    return alert("Bu token zaten açık pozisyonda.");
- state.cash-=2;
+ state.cash-=10;
  state.positions.push({address:c.address,name:c.name,
-  entry:c.price,price:c.price,qty:2/c.price,cost:2});
+  entry:c.price,price:c.price,qty:10/c.price,cost:10});
  save();
 }
 function sell(i){
