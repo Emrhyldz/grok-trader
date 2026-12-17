@@ -63,6 +63,12 @@ footer{font-size:11px;color:#8391a5;text-align:center;padding:18px}
 </div>
 
 <div class="panel">
+ <div class="tokenhead"><strong>🤖 OTOMATİK DEMO TİCARET</strong>
+ <button id="autoToggle" class="buy" onclick="toggleAuto()">OTOMATİK: AÇIK</button></div>
+ <p class="sub" id="autoStatus">En yüksek puanlı uygun token seçilir • 10$ sanal alım • %10 kârda otomatik satış</p>
+</div>
+
+<div class="panel">
  <strong>📊 AÇIK POZİSYONLAR</strong>
  <div id="positions" class="sub" style="margin-top:12px">Henüz işlem yok.</div>
 </div>
@@ -86,6 +92,9 @@ function loadState(){
 }
 let state=loadState();
 let coins=[];
+let autoEnabled=true;
+const recentAutoBuys=new Map();
+function toggleAuto(){autoEnabled=!autoEnabled;const b=document.getElementById("autoToggle");b.textContent="OTOMATİK: "+(autoEnabled?"AÇIK":"KAPALI");b.className=autoEnabled?"buy":"refresh";document.getElementById("autoStatus").textContent=autoEnabled?"En yüksek puanlı uygun token seçilir • 10$ sanal alım • %10 kârda otomatik satış":"Otomatik alım duraklatıldı; açık pozisyonların %10 kâr satışı devam eder.";}
 
 function save(){
  try{localStorage.setItem(KEY,JSON.stringify(state));}catch(e){alert("Sanal işlem kaydedilemedi. Depolama alanını kontrol et.");}
@@ -146,7 +155,9 @@ async function scan(){
     return {address:t.tokenAddress,name:pair.baseToken.symbol,
      price:Number(pair.priceUsd),liquidity:pair.liquidity?.usd||0,
      volume:pair.volume?.h24||0,url:pair.url,
-     pump:(pair.url||"").includes("pump.fun")};
+     pump:(pair.url||"").includes("pump.fun"),
+     change5m:Number(pair.priceChange?.m5)||0,change1h:Number(pair.priceChange?.h1)||0,
+     buys1h:Number(pair.txns?.h1?.buys)||0,sells1h:Number(pair.txns?.h1?.sells)||0};
    }catch(e){return null}
   }));
   coins=results.filter(x=>x&&x.price>0);
@@ -163,12 +174,13 @@ async function scan(){
    </div>`).join("")||"Uygun token bulunamadı.";
   status.textContent="Son tarama: "+new Date().toLocaleTimeString("tr-TR")+
    " • "+coins.length+" Solana tokeni";
+  if(autoEnabled)autoBuyBest();
  }catch(e){
   status.textContent="Canlı veri alınamadı. Bağlantıyı kontrol edip tekrar dene.";
   list.textContent="Tarama başarısız: "+e.message;
  }
 }
-function buy(i){
+function buy(i,automatic=false){
  const c=coins[i];
  if(!c)return;
  if(state.positions.length>=10)return alert("En fazla 10 açık pozisyon!");
@@ -181,22 +193,46 @@ function buy(i){
  state.positions.push({address:c.address,name:c.name,
   entry:c.price,price:c.price,qty:10/c.price,cost:10});
  save();
+ if(automatic){const msg=document.getElementById("autoStatus");if(msg)msg.textContent=c.name+" tokenine 10$ sanal otomatik alım yapıldı."}
 }
-function sell(i){
+function autoScore(c){
+ if(!c||c.liquidity<1000||c.volume<1000||c.price<=0)return -Infinity;
+ const momentum=c.change5m*2+c.change1h;
+ const activity=Math.min(Math.log10(Math.max(c.volume,1))*2,12);
+ const liquidity=Math.min(Math.log10(Math.max(c.liquidity,1))*2,12);
+ const flow=(c.buys1h+c.sells1h)>0?(c.buys1h/(c.buys1h+c.sells1h))*5:0;
+ return momentum+activity+liquidity+flow;
+}
+function autoBuyBest(){
+ if(!autoEnabled||state.cash<10||state.positions.length>=10)return;
+ const now=Date.now();
+ const candidates=coins.filter(c=>!state.positions.some(p=>p.address===c.address)&&now-(recentAutoBuys.get(c.address)||0)>10*60*1000)
+  .map(c=>({c,score:autoScore(c)})).filter(x=>Number.isFinite(x.score))
+  .sort((a,b)=>b.score-a.score);
+ if(!candidates.length)return;
+ const best=candidates[0].c;
+ const idx=coins.indexOf(best);
+ recentAutoBuys.set(best.address,now);
+ buy(idx,true);
+}
+function sell(i,automatic=false){
  const p=state.positions[i];
  const proceeds=p.qty*p.price;
  const profit=proceeds-p.cost;
  state.cash+=proceeds;
  state.realized+=profit;
- state.history.unshift({name:p.name,side:"SATIŞ",
+ state.history.unshift({name:p.name,side:automatic?"OTOMATİK SATIŞ":"SATIŞ",
   pnl:profit,day:new Date().toDateString()});
  state.positions.splice(i,1);
  save();
+ if(automatic){const msg=document.getElementById("autoStatus");if(msg)msg.textContent=p.name+" tokeni %10 kâr hedefinde otomatik satıldı. Kâr: "+money(profit);}
 }
 function updatePrices(){
- for(const p of state.positions){
+ for(let i=state.positions.length-1;i>=0;i--){
+  const p=state.positions[i];
   const c=coins.find(x=>x.address===p.address);
   if(c)p.price=c.price;
+  if(p.price>=p.entry*1.10)sell(i,true);
  }
  render();
 }
