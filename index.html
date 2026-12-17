@@ -45,6 +45,8 @@ footer{font-size:11px;color:#8391a5;text-align:center;padding:18px}
  <div class="stats">
   <div class="stat"><small>Toplam portföy değeri</small><strong id="portfolio">$100.00</strong></div>
   <div class="stat"><small>Toplam kâr / zarar</small><strong id="pnl">$0.00</strong></div>
+  <div class="stat"><small>Açık işlemlerin K/Z</small><strong id="openPnl">$0.00</strong></div>
+  <div class="stat"><small>Gerçekleşmiş K/Z</small><strong id="realizedPnl">$0.00</strong></div>
   <div class="stat"><small>Açık pozisyon</small><strong id="open">0 / 3</strong></div>
   <div class="stat"><small>İşlem sayısı</small><strong id="trades">0</strong></div>
   <div class="stat"><small>Kazanma oranı</small><strong id="win">-%</strong></div>
@@ -94,11 +96,16 @@ function esc(v){return String(v==null?"":v).replace(/[&<>]/g,function(ch){return
 function openChart(i){try{var u=new URL(coins[i]&&coins[i].url);if(u.protocol!=="https:")throw Error();window.open(u.href,"_blank","noopener,noreferrer");}catch(e){alert("Grafik bağlantısı geçersiz.");}}
 function render(){
  let value=state.positions.reduce((s,p)=>s+p.qty*p.price,0);
- let pnl=state.realized+state.positions.reduce((s,p)=>s+p.qty*p.price-p.cost,0);
+ let openPnl=state.positions.reduce((s,p)=>s+p.qty*p.price-p.cost,0);
+ let pnl=state.realized+openPnl;
  document.getElementById("balance").textContent=money(state.cash);
  document.getElementById("portfolio").textContent=money(state.cash+value);
  document.getElementById("pnl").textContent=money(pnl);
  document.getElementById("pnl").className=pnl>=0?"green":"red";
+ document.getElementById("openPnl").textContent=money(openPnl);
+ document.getElementById("openPnl").className=openPnl>=0?"green":"red";
+ document.getElementById("realizedPnl").textContent=money(state.realized);
+ document.getElementById("realizedPnl").className=state.realized>=0?"green":"red";
  document.getElementById("open").textContent=state.positions.length+" / 3";
  document.getElementById("trades").textContent=state.history.length;
  let wins=state.history.filter(x=>x.pnl>0).length;
