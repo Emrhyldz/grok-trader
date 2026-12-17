@@ -4,7 +4,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>GROK TRADER</title>
+<title>SılaBot</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#080d16;color:#edf3ff;font-family:Arial,sans-serif;padding:18px}
@@ -35,7 +35,7 @@ footer{font-size:11px;color:#8391a5;text-align:center;padding:18px}
 </head>
 <body>
 <header>
- <div><h1>⚡ GROK TRADER</h1><div class="sub">SOLANA • PUMP.FUN • PAPER TRADING</div></div>
+ <div><h1>⚡ SılaBot</h1><div class="sub">SOLANA • PUMP.FUN • PAPER TRADING</div></div>
  <span class="badge">DEMO V1</span>
 </header>
 
@@ -70,22 +70,27 @@ footer{font-size:11px;color:#8391a5;text-align:center;padding:18px}
 </div>
 
 <footer>
-GROK TRADER V1 • Yalnızca sanal işlemler<br>
+SılaBot • Yalnızca sanal işlemler<br>
 Piyasa verisi DexScreener • Gerçek cüzdan bağlantısı yok
 </footer>
 
 <script>
-const KEY="grokTraderDemoV1";
-let state=JSON.parse(localStorage.getItem(KEY)||"null")||{
- cash:100,positions:[],history:[],realized:0
-};
+const KEY="silaBotDemoV1";
+function loadState(){
+ try{const saved=JSON.parse(localStorage.getItem(KEY)||"null");if(saved&&Number.isFinite(saved.cash)&&Array.isArray(saved.positions)&&Array.isArray(saved.history))return {...saved,realized:Number(saved.realized)||0};}
+ catch(e){console.warn("Kayıtlı demo verisi okunamadı; yeni sanal cüzdan açılıyor.",e);}
+ return {cash:100,positions:[],history:[],realized:0};
+}
+let state=loadState();
 let coins=[];
 
 function save(){
- localStorage.setItem(KEY,JSON.stringify(state));
+ try{localStorage.setItem(KEY,JSON.stringify(state));}catch(e){alert("Sanal işlem kaydedilemedi. Depolama alanını kontrol et.");}
  render();
 }
-function money(n){return "$"+Number(n).toFixed(2)}
+function money(n){return "$"+(Number(n)||0).toFixed(2)}
+function esc(v){return String(v==null?"":v).replace(/[&<>]/g,function(ch){return {"&":"&amp;","<":"&lt;",">":"&gt;"}[ch];});}
+function openChart(i){try{var u=new URL(coins[i]&&coins[i].url);if(u.protocol!=="https:")throw Error();window.open(u.href,"_blank","noopener,noreferrer");}catch(e){alert("Grafik bağlantısı geçersiz.");}}
 function render(){
  let value=state.positions.reduce((s,p)=>s+p.qty*p.price,0);
  let pnl=state.realized+state.positions.reduce((s,p)=>s+p.qty*p.price-p.cost,0);
@@ -101,7 +106,7 @@ function render(){
  document.getElementById("positions").innerHTML=
  state.positions.length?state.positions.map((p,i)=>`
  <div class="token">
- <b>${p.name}</b><p>Alış: ${money(p.entry)} • Şimdi: ${money(p.price)}</p>
+ <b>${esc(p.name)}</b><p>Alış: ${money(p.entry)} • Şimdi: ${money(p.price)}</p>
  <p>Değer: ${money(p.qty*p.price)} • K/Z:
  <b class="${p.qty*p.price>=p.cost?'green':'red'}">${money(p.qty*p.price-p.cost)}</b></p>
  <button class="sell" onclick="sell(${i})">SANAL SATIŞ</button>
@@ -109,7 +114,7 @@ function render(){
 
  document.getElementById("history").innerHTML=
  state.history.slice(0,10).map(x=>`
- <div class="token">${x.name} • ${x.side} •
+ <div class="token">${esc(x.name)} • ${esc(x.side)} •
  <b class="${x.pnl>=0?'green':'red'}">${money(x.pnl)}</b></div>
  `).join("")||"Henüz işlem yok.";
 }
@@ -138,13 +143,13 @@ async function scan(){
   coins=results.filter(x=>x&&x.price>0);
   list.innerHTML=coins.map((c,i)=>`
    <div class="token">
-    <div class="tokenhead"><b>${c.name}</b>
+    <div class="tokenhead"><b>${esc(c.name)}</b>
     <span class="badge">${c.pump?"PUMP.FUN":"SOLANA"}</span></div>
     <p>Fiyat: $${c.price.toFixed(8)}</p>
     <p>Likidite: ${money(c.liquidity)} • 24s hacim: ${money(c.volume)}</p>
     <div class="actions">
      <button class="buy" onclick="buy(${i})">2$ SANAL AL</button>
-     <button class="refresh" onclick="window.open('${c.url}','_blank')">GRAFİK ↗</button>
+     <button class="refresh" onclick="openChart(${i})">GRAFİK ↗</button>
     </div>
    </div>`).join("")||"Uygun token bulunamadı.";
   status.textContent="Son tarama: "+new Date().toLocaleTimeString("tr-TR")+
