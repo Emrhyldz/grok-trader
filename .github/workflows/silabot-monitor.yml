@@ -1,0 +1,41 @@
+name: SilaBot Monitor
+
+on:
+  schedule:
+    - cron: '2/5 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: silabot-monitor
+  cancel-in-progress: true
+
+jobs:
+  monitor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Check server JavaScript syntax
+        run: |
+          if [ -f server.js ]; then
+            node --check server.js
+          else
+            echo "server.js not found"
+            exit 1
+          fi
+
+      - name: Check published SilaBot page
+        run: |
+          html="$(curl --fail --silent --show-error --location --max-time 30 'https://emrhyldz.github.io/grok-trader/')"
+          printf '%s' "$html" | grep -qi 'SılaBot'
+          echo "Published page is reachable and contains SılaBot."
+
+      - name: Check DexScreener token feed
+        run: |
+          curl --fail --silent --show-error --location --max-time 30 'https://api.dexscreener.com/token-profiles/latest/v1' -o /tmp/profiles.json
+          node -e "const d=require('/tmp/profiles.json'); if (!Array.isArray(d) || d.length===0) process.exit(1); console.log('DexScreener feed OK:', d.length, 'profiles')"
