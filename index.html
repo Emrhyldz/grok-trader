@@ -1,0 +1,195 @@
+
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GROK TRADER</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#080d16;color:#edf3ff;font-family:Arial,sans-serif;padding:18px}
+header{display:flex;justify-content:space-between;align-items:center}
+h1{font-size:25px;color:#55e69b;margin:12px 0}
+.sub{color:#8995aa;font-size:13px}
+.panel{background:#111b29;border:1px solid #26354a;border-radius:15px;padding:16px;margin:14px 0}
+.balance{font-size:38px;font-weight:bold;color:#55e69b;margin:10px 0}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.stat{background:#182538;padding:13px;border-radius:12px}
+.stat small{color:#94a5ba}
+.stat strong{display:block;font-size:21px;margin-top:8px}
+button{border:0;border-radius:9px;padding:12px;font-weight:bold;cursor:pointer}
+.buy{background:#1cbd79;color:#06160f}
+.sell{background:#d94f66;color:white}
+.refresh{background:#243951;color:white}
+.token{border-bottom:1px solid #28364a;padding:14px 0}
+.token:last-child{border:0}
+.tokenhead{display:flex;justify-content:space-between;gap:8px}
+.token p{font-size:13px;color:#aab7c8}
+.actions{display:flex;gap:8px;margin-top:10px}
+.actions button{flex:1}
+.green{color:#55e69b}
+.red{color:#ff7385}
+.badge{font-size:11px;background:#26364a;padding:5px 8px;border-radius:8px}
+footer{font-size:11px;color:#8391a5;text-align:center;padding:18px}
+</style>
+</head>
+<body>
+<header>
+ <div><h1>⚡ GROK TRADER</h1><div class="sub">SOLANA • PUMP.FUN • PAPER TRADING</div></div>
+ <span class="badge">DEMO V1</span>
+</header>
+
+<div class="panel">
+ <div class="sub">SANAL CÜZDAN BAKİYESİ</div>
+ <div class="balance" id="balance">$100.00</div>
+ <div class="stats">
+  <div class="stat"><small>Toplam kâr / zarar</small><strong id="pnl">$0.00</strong></div>
+  <div class="stat"><small>Açık pozisyon</small><strong id="open">0 / 3</strong></div>
+  <div class="stat"><small>İşlem sayısı</small><strong id="trades">0</strong></div>
+  <div class="stat"><small>Kazanma oranı</small><strong id="win">-%</strong></div>
+ </div>
+</div>
+
+<div class="panel">
+ <div class="tokenhead">
+  <strong>🔎 CANLI SOLANA TARAMA</strong>
+  <button class="refresh" onclick="scan()">YENİLE ↻</button>
+ </div>
+ <p class="sub" id="status">Piyasa verileri bekleniyor...</p>
+ <div id="coins">Tokenler yükleniyor...</div>
+</div>
+
+<div class="panel">
+ <strong>📊 AÇIK POZİSYONLAR</strong>
+ <div id="positions" class="sub" style="margin-top:12px">Henüz işlem yok.</div>
+</div>
+
+<div class="panel">
+ <strong>📜 İŞLEM GEÇMİŞİ</strong>
+ <div id="history" class="sub" style="margin-top:12px">Henüz işlem yok.</div>
+</div>
+
+<footer>
+GROK TRADER V1 • Yalnızca sanal işlemler<br>
+Piyasa verisi DexScreener • Gerçek cüzdan bağlantısı yok
+</footer>
+
+<script>
+const KEY="grokTraderDemoV1";
+let state=JSON.parse(localStorage.getItem(KEY)||"null")||{
+ cash:100,positions:[],history:[],realized:0
+};
+let coins=[];
+
+function save(){
+ localStorage.setItem(KEY,JSON.stringify(state));
+ render();
+}
+function money(n){return "$"+Number(n).toFixed(2)}
+function render(){
+ let value=state.positions.reduce((s,p)=>s+p.qty*p.price,0);
+ let pnl=state.realized+state.positions.reduce((s,p)=>s+p.qty*p.price-p.cost,0);
+ document.getElementById("balance").textContent=money(state.cash+value);
+ document.getElementById("pnl").textContent=money(pnl);
+ document.getElementById("pnl").className=pnl>=0?"green":"red";
+ document.getElementById("open").textContent=state.positions.length+" / 3";
+ document.getElementById("trades").textContent=state.history.length;
+ let wins=state.history.filter(x=>x.pnl>0).length;
+ document.getElementById("win").textContent=
+ state.history.length?Math.round(wins/state.history.length*100)+"%":"-%";
+
+ document.getElementById("positions").innerHTML=
+ state.positions.length?state.positions.map((p,i)=>`
+ <div class="token">
+ <b>${p.name}</b><p>Alış: ${money(p.entry)} • Şimdi: ${money(p.price)}</p>
+ <p>Değer: ${money(p.qty*p.price)} • K/Z:
+ <b class="${p.qty*p.price>=p.cost?'green':'red'}">${money(p.qty*p.price-p.cost)}</b></p>
+ <button class="sell" onclick="sell(${i})">SANAL SATIŞ</button>
+ </div>`).join(""):"Henüz açık pozisyon yok.";
+
+ document.getElementById("history").innerHTML=
+ state.history.slice(0,10).map(x=>`
+ <div class="token">${x.name} • ${x.side} •
+ <b class="${x.pnl>=0?'green':'red'}">${money(x.pnl)}</b></div>
+ `).join("")||"Henüz işlem yok.";
+}
+async function scan(){
+ const status=document.getElementById("status");
+ const list=document.getElementById("coins");
+ status.textContent="Solana tokenleri taranıyor...";
+ try{
+  const r=await fetch("https://api.dexscreener.com/token-profiles/latest/v1");
+  if(!r.ok)throw Error("Veri alınamadı");
+  const profiles=await r.json();
+  const sol=profiles.filter(x=>x.chainId==="solana").slice(0,18);
+  const results=await Promise.all(sol.map(async t=>{
+   try{
+    const q=await fetch("https://api.dexscreener.com/latest/dex/tokens/"+t.tokenAddress);
+    const d=await q.json();
+    const pair=(d.pairs||[]).filter(p=>p.chainId==="solana")
+      .sort((a,b)=>(b.liquidity?.usd||0)-(a.liquidity?.usd||0))[0];
+    if(!pair)return null;
+    return {address:t.tokenAddress,name:pair.baseToken.symbol,
+     price:Number(pair.priceUsd),liquidity:pair.liquidity?.usd||0,
+     volume:pair.volume?.h24||0,url:pair.url,
+     pump:(pair.url||"").includes("pump.fun")};
+   }catch(e){return null}
+  }));
+  coins=results.filter(x=>x&&x.price>0);
+  list.innerHTML=coins.map((c,i)=>`
+   <div class="token">
+    <div class="tokenhead"><b>${c.name}</b>
+    <span class="badge">${c.pump?"PUMP.FUN":"SOLANA"}</span></div>
+    <p>Fiyat: $${c.price.toFixed(8)}</p>
+    <p>Likidite: ${money(c.liquidity)} • 24s hacim: ${money(c.volume)}</p>
+    <div class="actions">
+     <button class="buy" onclick="buy(${i})">2$ SANAL AL</button>
+     <button class="refresh" onclick="window.open('${c.url}','_blank')">GRAFİK ↗</button>
+    </div>
+   </div>`).join("")||"Uygun token bulunamadı.";
+  status.textContent="Son tarama: "+new Date().toLocaleTimeString("tr-TR")+
+   " • "+coins.length+" Solana tokeni";
+ }catch(e){
+  status.textContent="Canlı veri alınamadı. Bağlantıyı kontrol edip tekrar dene.";
+  list.textContent="Tarama başarısız: "+e.message;
+ }
+}
+function buy(i){
+ const c=coins[i];
+ if(!c)return;
+ if(state.positions.length>=3)return alert("En fazla 3 açık pozisyon!");
+ if(state.cash<2)return alert("Sanal bakiye yetersiz!");
+ if(state.history.filter(x=>x.day===new Date().toDateString()&&x.pnl<0)
+   .reduce((s,x)=>s+x.pnl,0)<=-5)return alert("Günlük zarar sınırı doldu.");
+ if(state.positions.some(p=>p.address===c.address))
+   return alert("Bu token zaten açık pozisyonda.");
+ state.cash-=2;
+ state.positions.push({address:c.address,name:c.name,
+  entry:c.price,price:c.price,qty:2/c.price,cost:2});
+ save();
+}
+function sell(i){
+ const p=state.positions[i];
+ const proceeds=p.qty*p.price;
+ const profit=proceeds-p.cost;
+ state.cash+=proceeds;
+ state.realized+=profit;
+ state.history.unshift({name:p.name,side:"SATIŞ",
+  pnl:profit,day:new Date().toDateString()});
+ state.positions.splice(i,1);
+ save();
+}
+function updatePrices(){
+ for(const p of state.positions){
+  const c=coins.find(x=>x.address===p.address);
+  if(c)p.price=c.price;
+ }
+ render();
+}
+render();
+scan();
+setInterval(scan,60000);
+setInterval(updatePrices,10000);
+</script>
+</body>
+</html>
